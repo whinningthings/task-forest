@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Task Forest Widget</title>
+    <style>
+      body { background: transparent !important; overflow: hidden; margin: 0; font-family: 'Quicksand', sans-serif; }
+      .glass {
+        background: rgba(18, 34, 36, 0.85);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(127, 216, 204, 0.3);
+        border-radius: 20px;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+      }
+      h2 { font-family: 'Lora', serif; font-style: italic; }
+      .task { border-bottom: 1px solid rgba(127, 216, 204, 0.15); }
+    </style>
+  </head>
+  <body style="padding: 8px;">
+    <div class="glass" style="color: #f2ede0; padding: 14px;">
+      <h2 style="font-size: 12px; margin: 0 0 8px 0; color: #e0b070; text-transform: uppercase; letter-spacing: 0.1em;">✨ Next Up</h2>
+      <div id="task-list" style="display: flex; flex-direction: column; gap: 6px;">
+        <p style="font-size: 12px; color: #93b0a4; font-style: italic;">Loading tasks...</p>
+      </div>
+    </div>
+    <script type="module">
+      import { invoke } from '@tauri-apps/api/core';
+      async function loadTasks() {
+        try {
+          const tasks = await invoke('get_tasks');
+          const list = document.getElementById('task-list');
+          const active = tasks.filter(t => t.status !== 'Done')
+            .sort((a, b) => {
+              if (!a.deadline && !b.deadline) return 0;
+              if (!a.deadline) return 1;
+              if (!b.deadline) return -1;
+              return a.deadline.localeCompare(b.deadline);
+            });
+          if (active.length === 0) {
+            list.innerHTML = '<p style="font-size:12px;color:#93b0a4;">All clear! 🌿</p>';
+            return;
+          }
+          list.innerHTML = active
+            .slice(0, 3)
+            .map(t => `<div class="task" style="font-size:13px; font-weight:500; padding-bottom:5px;">
+              <span style="color:#e0b070;">${t.title}</span>
+              ${t.deadline ? `<div style="font-size:10px;color:#93b0a4;font-style:italic;">${t.deadline}</div>` : ''}
+            </div>`)
+            .join('');
+        } catch (e) {
+          document.getElementById('task-list').innerHTML = '<p style="font-size:12px;color:#e57373;">Error loading tasks</p>';
+        }
+      }
+      loadTasks();
+      setInterval(loadTasks, 30000);
+    </script>
+  </body>
+</html>
