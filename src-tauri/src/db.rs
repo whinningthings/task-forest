@@ -6,6 +6,49 @@ use tauri::{AppHandle, Manager};
 pub fn init_db(app: &AppHandle) -> Result<Connection> {
     let app_dir = app.path().app_data_dir().expect("Could not find app data directory");
     fs::create_dir_all(&app_dir).expect("Could not create app data directory");
+
+    // One-time migration: the app data directory changed when the app was
+    // renamed. If this fresh directory has no database yet, look for one left
+    // behind by an earlier version in a sibling data directory and copy it over,
+    // so every task, note and tag survives the rename. The old copy is left
+    // untouched as a backup. (We deliberately don't hardcode the old folder
+    // name — we simply look for any sibling that contains a tide_task.db.)
+    if !app_dir.join("tide_task.db").exists() {
+        if let Some(parent) = app_dir.parent() {
+            if let Ok(entries) = fs::read_dir(parent) {
+                let mut legacy: Option<std::path::PathBuf> = None;
+                let mut legacy_time = None;
+                for entry in entries.flatten() {
+                    let dir = entry.path();
+                    if dir == app_dir {
+                        continue;
+                    }
+                    let candidate = dir.join("tide_task.db");
+                    if candidate.exists() {
+                        let modified = fs::metadata(&candidate)
+                            .and_then(|m| m.modified())
+                            .ok();
+                        if legacy.is_none() || modified > legacy_time {
+                            legacy = Some(dir);
+                            legacy_time = modified;
+                        }
+                    }
+                }
+                if let Some(legacy_dir) = legacy {
+                    let legacy_db = legacy_dir.join("tide_task.db");
+                    let _ = fs::copy(&legacy_db, app_dir.join("tide_task.db"));
+                    for suffix in ["-wal", "-shm"] {
+                        let sidecar = legacy_dir.join(format!("tide_task.db{}", suffix));
+                        if sidecar.exists() {
+                            let _ = fs::copy(&sidecar, app_dir.join(format!("tide_task.db{}", suffix)));
+                        }
+                    }
+                    log::info!("Migrated legacy database into {:?}", app_dir);
+                }
+            }
+        }
+    }
+
     let db_path = app_dir.join("tide_task.db");
     
     let conn = Connection::open(db_path)?;

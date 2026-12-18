@@ -1,0 +1,60 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d3a38"/>
+      <stop offset="0.55" stop-color="#122628"/>
+      <stop offset="1" stop-color="#0c1a1c"/>
+    </linearGradient>
+    <linearGradient id="tree" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2cf8e"/>
+      <stop offset="1" stop-color="#d99b4e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7fd8cc" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#7fd8cc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="firefly" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#aef0e6" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#7fd8cc" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#7fd8cc" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- rounded app tile -->
+  <rect width="1024" height="1024" rx="230" fill="url(#sky)"/>
+
+  <!-- soft moonlit mist behind the tree -->
+  <circle cx="512" cy="640" r="340" fill="url(#glow)"/>
+
+  <!-- forest floor -->
+  <path d="M40 900 Q512 770 984 900 L984 1024 L40 1024 Z" fill="#152a2c"/>
+
+  <!-- background silhouettes -->
+  <path d="M232 500 L342 690 L122 690 Z" fill="#1e3b39" opacity="0.9"/>
+  <path d="M232 570 L368 760 L96 760 Z" fill="#1a3434" opacity="0.9"/>
+  <rect x="219" y="758" width="26" height="70" rx="8" fill="#173030"/>
+  <path d="M806 540 L900 710 L712 710 Z" fill="#1e3b39" opacity="0.9"/>
+  <path d="M806 600 L922 770 L690 770 Z" fill="#1a3434" opacity="0.9"/>
+  <rect x="794" y="768" width="24" height="62" rx="8" fill="#173030"/>
+
+  <!-- tree shadow -->
+  <ellipse cx="512" cy="852" rx="230" ry="30" fill="#0a1416" opacity="0.65"/>
+
+  <!-- trunk -->
+  <path d="M480 690 h64 v140 q0 30 -32 30 t-32 -30 Z" fill="#8a6a3a"/>
+
+  <!-- pine tiers (rounded via stroke) -->
+  <path d="M512 300 L668 540 L356 540 Z" fill="url(#tree)" stroke="url(#tree)" stroke-width="64" stroke-linejoin="round"/>
+  <path d="M512 440 L700 700 L324 700 Z"  fill="url(#tree)" stroke="url(#tree)" stroke-width="64" stroke-linejoin="round"/>
+
+  <!-- apex sparkle -->
+  <path d="M512 218 l12 32 32 12 -32 12 -12 32 -12 -32 -32 -12 32 -12 Z" fill="#fefae0" opacity="0.95"/>
+
+  <!-- fireflies -->
+  <circle cx="252" cy="400" r="46" fill="url(#firefly)"/>
+  <circle cx="252" cy="400" r="10" fill="#d8fff7"/>
+  <circle cx="790" cy="470" r="40" fill="url(#firefly)"/>
+  <circle cx="790" cy="470" r="9"  fill="#d8fff7"/>
+  <circle cx="668" cy="300" r="34" fill="url(#firefly)"/>
+  <circle cx="668" cy="300" r="8"  fill="#d8fff7"/>
+</svg>

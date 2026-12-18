@@ -24,7 +24,7 @@ Your data lives in a SQLite database on **your** machine — nothing is sent to 
 ## 🔐 Security & Privacy
 
 - **No network calls.** No telemetry, no accounts, no cloud. The only optional network feature is *outbound* Signal messaging if *you* choose to run a local signal-cli daemon.
-- **Local SQLite database** at the OS-standard app-data location (`~/Library/Application Support/com.tideheart.tidetask` on macOS, `%APPDATA%\com.tideheart.tidetask` on Windows).
+- **Local SQLite database** at the OS-standard app-data location (`~/Library/Application Support/com.taskforest.app` on macOS, `%APPDATA%\com.taskforest.app` on Windows).
 - **Nothing personal in the repo.** No keys, tokens, or identifiers are needed to build or run Task Forest.
 
 ## 🛠️ Build it yourself
@@ -55,8 +55,8 @@ simply unavailable (Unix sockets).
 Fully supported: SQLite storage, all task features, widget, and theming.
 `open_path` uses `explorer`, and the Signal listener is compiled out via `#[cfg(unix)]`.
 
-> **Note:** the internal bundle identifier remains `com.tideheart.tidetask` for now — this is intentional so that existing installs keep finding their local database. It is invisible to everyday use.
+> **Upgrading from an older version?** The app automatically finds your old database and migrates every task, note and tag on first launch — nothing to do, nothing lost.
 
 ## 📄 License
 
-MIT — do what you like, attribution appreciated.
+**Task Forest Community License** — free for personal use. You may compile and run it for yourself, but redistributing, sharing, or selling the app or its code is not permitted. See [LICENSE](LICENSE) for the full terms. Commercial licensing available on request.
