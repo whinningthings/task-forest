@@ -193,6 +193,19 @@ function App() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
+  // Escape closes the topmost layer (stats, modals, then detail panel)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (showStats) { setShowStats(false); return; }
+      if (showCatModal) { setShowCatModal(false); return; }
+      if (showTagModal) { setShowTagModal(false); return; }
+      if (selectedTaskId) { setSelectedTaskId(null); setDetails(null); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showStats, showCatModal, showTagModal, selectedTaskId]);
+
   // Sync editable fields when a (different) task is opened
   useEffect(() => {
     if (details) {
@@ -570,7 +583,7 @@ function App() {
   }
 
   const renderTaskCard = (task: Task, doneStyle: boolean) => (
-    <div key={task.id} onClick={() => selectTask(task.id)} className={`task-card ${doneStyle ? 'done-card' : ''} ${selectedTaskId === task.id ? 'selected' : ''}`}>
+    <div key={task.id} onClick={() => selectTask(task.id)} onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); selectTask(task.id); } }} role="button" tabIndex={0} aria-pressed={selectedTaskId === task.id} className={`task-card ${doneStyle ? 'done-card' : ''} ${selectedTaskId === task.id ? 'selected' : ''}`}>
       <div className="task-main">
         <input
           type="checkbox"
@@ -579,6 +592,7 @@ function App() {
           onClick={(e) => e.stopPropagation()}
           onChange={() => toggleTaskDone(task)}
           title={task.status === 'Done' ? 'Mark as Not Done' : 'Mark as Done'}
+          aria-label={task.status === 'Done' ? 'Mark as Not Done' : 'Mark as Done'}
         />
         <div className="task-info">
           <h3 className={task.status === 'Done' ? 'done-title' : ''}>
@@ -605,7 +619,7 @@ function App() {
       <div className="task-meta">
         {task.deadline && <span className={`due-badge ${dueClass(task.deadline)}`}>{fmtDue(task.deadline)}</span>}
         <span className={`status-pill status-${task.status.replace(/\s/g, '')}`}>{task.status}</span>
-        <button onClick={(e) => { e.stopPropagation(); deleteTask(task); }} className="btn-icon" title="Delete task" style={{ fontSize: '0.85rem', opacity: 0.6 }}>🗑️</button>
+        <button onClick={(e) => { e.stopPropagation(); deleteTask(task); }} className="btn-icon" title="Delete task" aria-label="Delete task" style={{ fontSize: '0.85rem', opacity: 0.6 }}>🗑️</button>
         <div style={{ color: '#7fd8cc', fontSize: '1.1rem' }}>→</div>
       </div>
     </div>
@@ -628,27 +642,27 @@ function App() {
         <main>
           <div className="search-bar">
             <span style={{ color: 'var(--forest-light)' }}>🔍</span>
-            <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search tasks, roots, notes, tags…" />
-            {searchQuery && <button className="btn-icon" onClick={() => setSearchQuery('')} title="Clear search">✕</button>}
+            <input id="search-input" type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search tasks, roots, notes, tags…" aria-label="Search tasks, roots, notes and tags" />
+            {searchQuery && <button className="btn-icon" onClick={() => setSearchQuery('')} title="Clear search" aria-label="Clear search">✕</button>}
           </div>
 
           {showForm && (
             <form onSubmit={addTask} className="seed-form">
               <div className="form-grid">
                 <div className="full-width">
-                  <label>New Seed</label>
-                  <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="input-serif" placeholder="What will grow today?" />
+                  <label htmlFor="f-title">New Seed</label>
+                  <input id="f-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="input-serif" placeholder="What will grow today?" />
                 </div>
                 <div className="full-width">
-                  <label>Description</label>
-                  <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Additional details about this seed..." />
+                  <label htmlFor="f-desc">Description</label>
+                  <textarea id="f-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Additional details about this seed..." />
                 </div>
               </div>
 
               <div className="form-grid">
                 <div>
-                  <label>Growth Stage</label>
-                  <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <label htmlFor="f-status">Growth Stage</label>
+                  <select id="f-status" value={status} onChange={(e) => setStatus(e.target.value)}>
                     <option>To Do</option>
                     <option>In Progress</option>
                     <option>Waiting</option>
@@ -656,15 +670,15 @@ function App() {
                   </select>
                 </div>
                 <div>
-                  <label>Category</label>
-                  <select value={selectedCategoryId || ''} onChange={(e) => setSelectedCategoryId(Number(e.target.value) || null)}>
+                  <label htmlFor="f-category">Category</label>
+                  <select id="f-category" value={selectedCategoryId || ''} onChange={(e) => setSelectedCategoryId(Number(e.target.value) || null)}>
                     <option value="">None</option>
                     {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label>Recurrence</label>
-                  <select value={recurrence || ''} onChange={(e) => setRecurrence(e.target.value || null)}>
+                  <label htmlFor="f-recurrence">Recurrence</label>
+                  <select id="f-recurrence" value={recurrence || ''} onChange={(e) => setRecurrence(e.target.value || null)}>
                     <option value="">None</option>
                     <option value="Daily">Daily</option>
                     <option value="Weekly">Weekly</option>
@@ -673,8 +687,8 @@ function App() {
                   </select>
                 </div>
                 <div>
-                  <label>Deadline</label>
-                  <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+                  <label htmlFor="f-deadline">Deadline</label>
+                  <input id="f-deadline" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
                 </div>
                 <div className="urgent-box">
                   <label style={{ marginBottom: 0 }}>
@@ -685,7 +699,7 @@ function App() {
               </div>
 
               <div style={{ marginBottom: '0.75rem' }}>
-                <label>Tags</label>
+                <label htmlFor="f-newtag">Tags</label>
                 <div className="tag-row" style={{ marginBottom: '0.4rem' }}>
                   {tags.map(tag => (
                     <label key={tag.id} className={`tag-pill clickable ${selectedTags.includes(tag.id) ? 'active' : ''}`}>
@@ -697,6 +711,7 @@ function App() {
                 <div style={{ display: 'flex', gap: '0.5rem', position: 'relative' }}>
                   <input
                     type="text"
+                    id="f-newtag"
                     value={newTagInput}
                     onChange={(e) => setNewTagInput(e.target.value)}
                     placeholder="Type to see existing tags…"
@@ -722,12 +737,12 @@ function App() {
 
               <div className="form-grid">
                 <div>
-                  <label>Initial Roots (Subtasks, one per line)</label>
-                  <textarea value={initialSubtasks} onChange={(e) => setInitialSubtasks(e.target.value)} placeholder={'Root 1\nRoot 2\nRoot 3'} />
+                  <label htmlFor="f-subtasks">Initial Roots (Subtasks, one per line)</label>
+                  <textarea id="f-subtasks" value={initialSubtasks} onChange={(e) => setInitialSubtasks(e.target.value)} placeholder={'Root 1\nRoot 2\nRoot 3'} />
                 </div>
                 <div>
-                  <label>Initial Whisper (Note)</label>
-                  <textarea value={initialNotes} onChange={(e) => setInitialNotes(e.target.value)} placeholder="Any initial thoughts..." />
+                  <label htmlFor="f-note">Initial Whisper (Note)</label>
+                  <textarea id="f-note" value={initialNotes} onChange={(e) => setInitialNotes(e.target.value)} placeholder="Any initial thoughts..." />
                 </div>
               </div>
 
@@ -809,7 +824,7 @@ function App() {
                       <span>🌳 Fallen Logs — last 7 days</span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <span className="group-count">{doneTasks.length}</span>
-                        <button className="btn-icon" onClick={clearCompleted} title="Sweep away all completed tasks">🧹</button>
+                        <button className="btn-icon" onClick={clearCompleted} title="Sweep away all completed tasks" aria-label="Sweep away all completed tasks">🧹</button>
                       </span>
                     </div>
                     {doneTasks.map(task => (
@@ -831,18 +846,19 @@ function App() {
       </div>
 
       {selectedTaskId && details && (
-        <div className="detail-panel">
+        <aside className="detail-panel" aria-label="Task details">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', gap: '0.5rem' }}>
             <input
               className="detail-title"
+              aria-label="Task title"
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
               onBlur={saveTaskEdits}
               placeholder="Task title"
             />
             <div style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>
-              <button onClick={() => deleteTask(details.task)} className="btn-close btn-danger" title="Uproot (delete) task">🗑️</button>
-              <button onClick={() => setSelectedTaskId(null)} className="btn-close" title="Close details">✕</button>
+              <button onClick={() => deleteTask(details.task)} className="btn-close btn-danger" title="Uproot (delete) task" aria-label="Delete this task">🗑️</button>
+              <button onClick={() => setSelectedTaskId(null)} className="btn-close" title="Close details" aria-label="Close details">✕</button>
             </div>
           </div>
 
@@ -863,8 +879,8 @@ function App() {
           </div>
 
           <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }}>Due Date</label>
-            <input type="date" value={editDeadline} onChange={(e) => setEditDeadline(e.target.value)} onBlur={saveTaskEdits} />
+            <label style={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }} htmlFor="d-deadline">Due Date</label>
+            <input id="d-deadline" type="date" value={editDeadline} onChange={(e) => setEditDeadline(e.target.value)} onBlur={saveTaskEdits} />
             {details.task.deadline && (
               <div style={{ marginTop: '0.4rem' }}>
                 <span className={`due-badge big ${dueClass(details.task.deadline)}`}>{fmtDue(details.task.deadline)}</span>
@@ -873,8 +889,8 @@ function App() {
           </div>
 
           <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }}>Description</label>
-            <textarea value={editDesc} onChange={(e) => setEditDesc(e.target.value)} onBlur={saveTaskEdits} placeholder="Add details about this seed..." />
+            <label style={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }} htmlFor="d-desc">Description</label>
+            <textarea id="d-desc" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} onBlur={saveTaskEdits} placeholder="Add details about this seed..." />
           </div>
 
           <div style={{ marginBottom: '1.25rem' }}>
@@ -888,8 +904,8 @@ function App() {
           <div style={{ marginBottom: '1.25rem' }}>
             <label style={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }}>Roots (Subtasks)</label>
             <form onSubmit={addSubtask} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-              <input type="text" value={subtaskTitle} onChange={(e) => setSubtaskTitle(e.target.value)} placeholder="Add a root..." />
-              <button type="submit" className="btn-plant" style={{ padding: '0.5rem', width: '40px', height: '40px', borderRadius: '10px', flexShrink: 0 }}>＋</button>
+              <input id="d-subtask" type="text" value={subtaskTitle} onChange={(e) => setSubtaskTitle(e.target.value)} placeholder="Add a root..." aria-label="New subtask title" />
+              <button type="submit" className="btn-plant" aria-label="Add subtask" style={{ padding: '0.5rem', width: '40px', height: '40px', borderRadius: '10px', flexShrink: 0 }}>＋</button>
             </form>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {details.subtasks.map(st => (
@@ -904,9 +920,9 @@ function App() {
           <div style={{ marginBottom: '1.25rem' }}>
             <label style={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }}>Forest Paths (Links)</label>
             <form onSubmit={addFileLink} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem' }}>
-              <input type="text" value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="/path/to/file or C:\\path\\to\\file" />
+              <input id="d-path" type="text" value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="/path/to/file or C:\\path\\to\\file" aria-label="File or folder path" />
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <input type="text" value={fileLabel} onChange={(e) => setFileLabel(e.target.value)} placeholder="Label" />
+                <input id="d-flabel" type="text" value={fileLabel} onChange={(e) => setFileLabel(e.target.value)} placeholder="Label" aria-label="Link label" />
                 <button type="submit" className="btn-plant" style={{ padding: '0.4rem 1rem', fontSize: '0.8rem' }}>Add</button>
               </div>
             </form>
@@ -926,7 +942,7 @@ function App() {
           <div style={{ marginBottom: '1.25rem' }}>
             <label style={{ fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }}>Forest Whispers (Notes)</label>
             <form onSubmit={addNote} style={{ marginBottom: '0.75rem' }}>
-              <textarea value={noteContent} onChange={(e) => setNoteContent(e.target.value)} style={{ minHeight: '70px' }} placeholder="Write a whisper..." />
+              <textarea id="d-note" value={noteContent} onChange={(e) => setNoteContent(e.target.value)} style={{ minHeight: '70px' }} placeholder="Write a whisper..." aria-label="New note" />
               <button type="submit" className="btn-plant" style={{ width: '100%', marginTop: '0.5rem', padding: '0.5rem', fontSize: '0.85rem' }}>Post Note</button>
             </form>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -938,15 +954,15 @@ function App() {
               ))}
             </div>
           </div>
-        </div>
+        </aside>
       )}
 
       {showStats && (
         <div className="modal-overlay" onClick={() => setShowStats(false)}>
-          <div className="modal stats-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal stats-modal" role="dialog" aria-modal="true" aria-label="Growth Rings statistics" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.1rem' }}>
               <h2 className="font-serif" style={{ marginBottom: 0 }}>📊 Growth Rings</h2>
-              <button className="btn-close" onClick={() => setShowStats(false)}>✕</button>
+              <button className="btn-close" onClick={() => setShowStats(false)} aria-label="Close statistics">✕</button>
             </div>
 
             <div className="stat-grid">
@@ -978,7 +994,7 @@ function App() {
 
       {showCatModal && (
         <div className="modal-overlay" onClick={() => setShowCatModal(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Manage groves" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-serif">{editingCatId ? 'Edit Grove' : 'Create New Grove'}</h2>
             <form onSubmit={createCategory} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.25rem' }}>
               <div style={{ display: 'flex', gap: '0.75rem' }}>
@@ -1006,8 +1022,8 @@ function App() {
                       <span style={{ fontSize: '0.85rem' }}>{cat.name}</span>
                     </div>
                     <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      <button onClick={() => { setEditingCatId(cat.id); setNewCatName(cat.name); setNewCatColor(cat.color || '#e0b070'); }} className="btn-icon">✏️</button>
-                      <button onClick={() => deleteCategory(cat.id)} className="btn-icon">🗑️</button>
+                      <button onClick={() => { setEditingCatId(cat.id); setNewCatName(cat.name); setNewCatColor(cat.color || '#e0b070'); }} className="btn-icon" aria-label={`Edit grove ${cat.name}`}>✏️</button>
+                      <button onClick={() => deleteCategory(cat.id)} className="btn-icon" aria-label={`Delete grove ${cat.name}`}>🗑️</button>
                     </div>
                   </div>
                 ))}
@@ -1019,7 +1035,7 @@ function App() {
 
       {showTagModal && (
         <div className="modal-overlay" onClick={() => setShowTagModal(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Manage tags" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-serif">{editingTagId ? 'Edit Tag' : 'Create New Tag'}</h2>
             <form onSubmit={createTag} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.25rem' }}>
               <div>
@@ -1038,8 +1054,8 @@ function App() {
                   <div key={tag.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(8, 18, 20, 0.45)', padding: '0.6rem 0.75rem', borderRadius: '10px' }}>
                     <span style={{ fontSize: '0.85rem' }}>#{tag.name}</span>
                     <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      <button onClick={() => { setEditingTagId(tag.id); setNewTagName(tag.name); }} className="btn-icon">✏️</button>
-                      <button onClick={() => deleteTag(tag.id)} className="btn-icon">🗑️</button>
+                      <button onClick={() => { setEditingTagId(tag.id); setNewTagName(tag.name); }} className="btn-icon" aria-label={`Edit tag ${tag.name}`}>✏️</button>
+                      <button onClick={() => deleteTag(tag.id)} className="btn-icon" aria-label={`Delete tag ${tag.name}`}>🗑️</button>
                     </div>
                   </div>
                 ))}
