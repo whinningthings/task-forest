@@ -3,7 +3,7 @@ use rusqlite::{params, Connection};
 use std::sync::Mutex;
 use serde::{Serialize, Deserialize};
 use uuid::Uuid;
-use chrono::{Utc, DateTime, Duration};
+use chrono::{Local, Utc, DateTime, Duration};
 use std::process::Command;
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
@@ -134,17 +134,18 @@ pub fn create_task_internal(state: &DbState, title: String, description: Option<
     let now = Utc::now().to_rfc3339();
     let completed_at = if status == "Done" { Some(now.clone()) } else { None };
 
-    // A recurring task with no deadline gets its first due date right away
+    // A recurring task with no deadline gets its first due date right away,
+    // in LOCAL time. Daily tasks are due TODAY.
     let deadline = match (&recurrence, &deadline) {
         (Some(rec), None) => {
             let days = match rec.as_str() {
-                "Daily" => 1,
+                "Daily" => 0,
                 "Weekly" => 7,
                 "Monthly" => 30,
                 "Yearly" => 365,
                 _ => 0,
             };
-            if days > 0 { Some((Utc::now() + Duration::days(days)).format("%Y-%m-%d").to_string()) } else { None }
+            Some((Local::now().date_naive() + Duration::days(days)).format("%Y-%m-%d").to_string())
         }
         _ => deadline,
     };
@@ -433,12 +434,15 @@ pub fn update_task_status(state: tauri::State<'_, DbState>, id: String, status: 
 
     if status == "Done" {
         if let Some(rec) = &task_data.4 {
+            // Roll forward from LOCAL today (UTC math made evening completions
+            // skip a day for the user's timezone).
+            let today = Local::now().date_naive();
             let next_deadline = match rec.as_str() {
-                "Daily" => (Utc::now() + Duration::days(1)).format("%Y-%m-%d").to_string(),
-                "Weekly" => (Utc::now() + Duration::weeks(1)).format("%Y-%m-%d").to_string(),
-                "Monthly" => (Utc::now() + Duration::days(30)).format("%Y-%m-%d").to_string(),
-                "Yearly" => (Utc::now() + Duration::days(365)).format("%Y-%m-%d").to_string(),
-                _ => Utc::now().format("%Y-%m-%d").to_string(),
+                "Daily" => (today + Duration::days(1)).format("%Y-%m-%d").to_string(),
+                "Weekly" => (today + Duration::weeks(1)).format("%Y-%m-%d").to_string(),
+                "Monthly" => (today + Duration::days(30)).format("%Y-%m-%d").to_string(),
+                "Yearly" => (today + Duration::days(365)).format("%Y-%m-%d").to_string(),
+                _ => today.format("%Y-%m-%d").to_string(),
             };
 
             let new_id = Uuid::new_v4().to_string();

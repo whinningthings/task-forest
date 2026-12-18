@@ -1,4 +1,5 @@
-use rusqlite::{Connection, Result};
+use rusqlite::{params, Connection, Result};
+use chrono::Local;
 use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -86,11 +87,46 @@ pub fn init_db(app: &AppHandle) -> Result<Connection> {
     // Backfill: stamp completion time for tasks completed before the column existed
     let _ = conn.execute("UPDATE tasks SET completed_at = updated_at WHERE status = 'Done' AND completed_at IS NULL", []);
 
-    // Backfill: give recurring tasks without a deadline a real next due date
-    let _ = conn.execute("UPDATE tasks SET deadline = date('now', '+1 day') WHERE recurrence = 'Daily' AND deadline IS NULL", []);
-    let _ = conn.execute("UPDATE tasks SET deadline = date('now', '+7 day') WHERE recurrence = 'Weekly' AND deadline IS NULL", []);
-    let _ = conn.execute("UPDATE tasks SET deadline = date('now', '+30 day') WHERE recurrence = 'Monthly' AND deadline IS NULL", []);
-    let _ = conn.execute("UPDATE tasks SET deadline = date('now', '+365 day') WHERE recurrence = 'Yearly' AND deadline IS NULL", []);
+    // Backfill: give recurring tasks without a deadline a real due date, in
+    // LOCAL time (UTC math once put a daily task two local days ahead).
+    // Daily tasks are due TODAY; longer cycles start their first cycle today.
+    let _ = conn.execute("UPDATE tasks SET deadline = date('now', 'localtime') WHERE recurrence = 'Daily' AND deadline IS NULL", []);
+    let _ = conn.execute("UPDATE tasks SET deadline = date('now', 'localtime', '+7 day') WHERE recurrence = 'Weekly' AND deadline IS NULL", []);
+    let _ = conn.execute("UPDATE tasks SET deadline = date('now', 'localtime', '+30 day') WHERE recurrence = 'Monthly' AND deadline IS NULL", []);
+    let _ = conn.execute("UPDATE tasks SET deadline = date('now', 'localtime', '+365 day') WHERE recurrence = 'Yearly' AND deadline IS NULL", []);
+
+    // Corrective pass: an uncompleted DAILY task is always due today (local).
+    // If an old seed left its deadline in the future, pull it back — unless it
+    // was freshly planted by a completion earlier today (that copy is due
+    // tomorrow and must be left alone).
+    let local_today = Local::now().date_naive();
+    let today_str = local_today.format("%Y-%m-%d").to_string();
+    let daily = conn.prepare(
+        "SELECT id, deadline, created_at FROM tasks WHERE recurrence = 'Daily' AND status != 'Done'"
+    ).and_then(|mut stmt| {
+        stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?, row.get::<_, String>(2)?))
+        }).and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+    });
+    if let Ok(rows) = daily {
+        for (id, deadline, created_at) in rows {
+            if let Some(dl) = deadline {
+                if let Some(ten) = dl.get(..10) {
+                    if let Ok(due) = chrono::NaiveDate::parse_from_str(ten, "%Y-%m-%d") {
+                        let created_local = chrono::DateTime::parse_from_rfc3339(&created_at)
+                            .map(|dt| dt.with_timezone(&Local).date_naive())
+                            .unwrap_or(local_today);
+                        if due > local_today && created_local < local_today {
+                            let _ = conn.execute(
+                                "UPDATE tasks SET deadline = ?1 WHERE id = ?2",
+                                params![today_str, id],
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     conn.execute(
         "CREATE TABLE IF NOT EXISTS subtasks (
