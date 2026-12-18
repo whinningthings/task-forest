@@ -147,7 +147,7 @@ function App() {
   const fetchTasks = async () => {
     try {
       const result: Task[] = await invoke('get_tasks');
-      setTasks(result);
+      setTasks(prev => JSON.stringify(prev) === JSON.stringify(result) ? prev : result);
     } catch (error) {
       console.error('Error fetching tasks:', error);
     } finally {
@@ -177,6 +177,13 @@ function App() {
     fetchTasks();
     fetchCategories();
     fetchTags();
+  }, []);
+
+  // Auto-refresh safety net: the list stays current even if a refresh is
+  // ever missed, and tasks added via Signal or the widget appear on their own.
+  useEffect(() => {
+    const timer = setInterval(() => { fetchTasks(); }, 4000);
+    return () => clearInterval(timer);
   }, []);
 
   // Debounced search across tasks, roots, notes and tags
@@ -219,6 +226,7 @@ function App() {
     e.preventDefault();
     if (!title.trim()) return;
     setShowForm(false);
+    const problems: string[] = [];
     try {
       const id = await invoke('create_task', {
         title,
@@ -230,19 +238,39 @@ function App() {
         urgent
       }) as string;
 
+      // The task exists — show it immediately, no matter what happens next
+      await fetchTasks();
+
       for (const tagId of selectedTags) {
-        await invoke('assign_tag_to_task', { taskId: id, tagId });
+        try {
+          await invoke('assign_tag_to_task', { taskId: id, tagId });
+        } catch (err) {
+          problems.push(`tag: ${err}`);
+        }
       }
 
       if (initialSubtasks.trim()) {
         const lines = initialSubtasks.split('\n').filter(l => l.trim());
         for (const line of lines) {
-          await invoke('add_subtask', { taskId: id, title: line.trim() });
+          try {
+            await invoke('add_subtask', { taskId: id, title: line.trim() });
+          } catch (err) {
+            problems.push(`subtask "${line.trim()}": ${err}`);
+          }
         }
       }
 
       if (initialNotes.trim()) {
-        await invoke('add_note', { taskId: id, content: initialNotes.trim() });
+        try {
+          await invoke('add_note', { taskId: id, content: initialNotes.trim() });
+        } catch (err) {
+          problems.push(`note: ${err}`);
+        }
+      }
+
+      if (problems.length > 0) {
+        // The task itself is safe — tell us exactly which extra step failed
+        alert(`The task was planted, but some details didn't take root:\n${problems.join('\n')}`);
       }
 
       setTitle('');
